@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Auth App</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; font-family: sans-serif; }
+    body { display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f4f4f9; padding: 20px; }
+    .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+    input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
+    button { width: 100%; padding: 12px; margin: 6px 0; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; }
+    .btn-primary { background: #3ecf8e; color: white; }
+    .btn-secondary { background: #e0e0e0; color: #333; }
+    .btn-github { background: #24292e; color: white; }
+    .hidden { display: none; }
+    #message { margin-top: 12px; font-size: 14px; color: #d32f2f; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <!-- Form Sebelum Login -->
+    <div id="auth-form">
+      <h2>Masuk ke Akun</h2>
+      <input type="email" id="email" placeholder="Email kamu">
+      <input type="password" id="password" placeholder="Password">
+      
+      <button class="btn-primary" onclick="handleLogin()">Sign In</button>
+      <button class="btn-secondary" onclick="handleSignUp()">Sign Up (Buat Akun)</button>
+      <hr style="margin: 16px 0; border: 0; border-top: 1px solid #eee;">
+      <button class="btn-github" onclick="loginWithGithub()">Sign in with GitHub</button>
+    </div>
+
+    <!-- Tampilan Setelah Login Berhasil -->
+    <div id="user-profile" class="hidden">
+      <h2>Selamat Datang!</h2>
+      <p id="user-email"></p>
+      <button class="btn-secondary" onclick="handleLogout()">Logout</button>
+    </div>
+
+    <p id="message"></p>
+  </div>
+
+  <script>
+    // 1. Ganti 2 variabel ini dengan API credentials dari Supabase Dashboard (Project Settings > API)
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    
+    const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const msg = document.getElementById('message');
+
+    // Check status login pengguna saat pertama kali halaman dibuka
+    async function checkUser() {
+      const { data: { session } } = await client.auth.getSession();
+      updateUI(session?.user || null);
+    }
+
+    // Listener otomatis jika ada perubahan status auth (login/logout)
+    client.auth.onAuthStateChange((_event, session) => {
+      updateUI(session?.user || null);
+    });
+
+    function updateUI(user) {
+      if (user) {
+        document.getElementById('auth-form').classList.add('hidden');
+        document.getElementById('user-profile').classList.remove('hidden');
+        document.getElementById('user-email').innerText = `Logged in as: ${user.email}`;
+      } else {
+        document.getElementById('auth-form').classList.remove('hidden');
+        document.getElementById('user-profile').classList.add('hidden');
+      }
+    }
+
+    // Fungsi Pendaftaran Email & Password
+    async function handleSignUp() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      msg.innerText = "Memproses...";
+      
+      const { error } = await client.auth.signUp({ email, password });
+      if (error) msg.innerText = error.message;
+      else msg.innerText = "Cek email kamu untuk konfirmasi pendaftaran!";
+    }
+
+    // Fungsi Login Email & Password
+    async function handleLogin() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      msg.innerText = "Memproses...";
+      
+      const { error } = await client.auth.signInWithPassword({ email, password });
+      if (error) msg.innerText = error.message;
+      else msg.innerText = "";
+    }
+
+    // Fungsi Login via GitHub OAuth
+    async function loginWithGithub() {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'github',
+        options: {
+          // Otomatis mengarahkan user kembali ke URL domain tempat aplikasi ini di-host
+          redirectTo: window.location.href
+        }
+      });
+      if (error) msg.innerText = error.message;
+    }
+
+    // Fungsi Logout
+    async function handleLogout() {
+      await client.auth.signOut();
+      msg.innerText = "";
+    }
+
+    checkUser();
+  </script>
+</body>
+</html>
